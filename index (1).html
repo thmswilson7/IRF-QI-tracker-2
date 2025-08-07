@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IRF QI Tracker</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    h2, h3 { margin-top: 20px; }
+    label { display: inline-block; width: 100px; }
+    select, textarea { margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <script>
+    
+const patients = [
+  { id: '101', name: 'Room 101' },
+  { id: '102', name: 'Room 102' },
+  { id: '103', name: 'Room 103' },
+];
+
+const qiTasks = [
+  'Eating',
+  'Oral Hygiene',
+  'UB Dressing',
+  'LB Dressing',
+  'Footwear',
+  'Shower',
+  'Toilet Hygiene',
+  'Toilet Transfers'
+];
+
+const qiScores = [
+  { value: 1, label: 'Dependent' },
+  { value: 2, label: 'Substantial A' },
+  { value: 3, label: 'Partial A' },
+  { value: 4, label: 'Supervision/Touch A' },
+  { value: 5, label: 'Setup A' },
+  { value: 6, label: 'Independent' },
+  { value: 88, label: 'Not Attempted' },
+  { value: 9, label: 'Not Applicable' },
+  { value: 7, label: 'Refused' },
+];
+
+let enteredPin = '';
+const correctPin = '1234'; // Change as needed
+
+function showLogin() {
+  document.body.innerHTML = `
+    <div>
+      <h2>Enter PIN to Access</h2>
+      <input type="password" id="pinInput" />
+      <button onclick="validatePin()">Login</button>
+      <div id="pinError" style="color:red"></div>
+    </div>
+  `;
+}
+
+function validatePin() {
+  const pin = document.getElementById('pinInput').value;
+  if (pin === correctPin) {
+    loadApp();
+  } else {
+    document.getElementById('pinError').innerText = 'Invalid PIN';
+  }
+}
+
+function loadApp() {
+  let appHtml = `
+    <h2>IRF QI Tracker</h2>
+    <label for="patientSelect">Select Patient:</label>
+    <select id="patientSelect">
+      ${patients.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+    </select>
+
+    <div id="taskScores">
+      ${qiTasks.map(task => `
+        <div>
+          <h3>${task}</h3>
+          <label>Current:</label>
+          <select id="current-${task}">
+            ${qiScores.map(s => `<option value="${s.value}">${s.label}</option>`).join('')}
+          </select>
+          <label>Previous:</label>
+          <select id="previous-${task}">
+            ${qiScores.map(s => `<option value="${s.value}">${s.label}</option>`).join('')}
+          </select>
+        </div>
+      `).join('')}
+    </div>
+
+    <div>
+      <h3>Summary</h3>
+      <textarea id="summaryText" rows="10" cols="80"></textarea><br>
+      <button onclick="generateSummary()">Generate Summary</button>
+      <button onclick="copySummary()">Copy to Clipboard</button>
+    </div>
+  `;
+
+  document.body.innerHTML = appHtml;
+}
+
+function generateSummary() {
+  let summary = `QI Summary for ${document.getElementById('patientSelect').value} \n\n`;
+  qiTasks.forEach(task => {
+    const current = document.getElementById(`current-${task}`).value;
+    const previous = document.getElementById(`previous-${task}`).value;
+    summary += `${task}: Current = ${current}, Previous = ${previous} \n`;
+  });
+  document.getElementById('summaryText').value = summary;
+}
+
+function copySummary() {
+  const summary = document.getElementById('summaryText').value;
+  navigator.clipboard.writeText(summary);
+  alert('Summary copied to clipboard!');
+}
+
+showLogin();
+
+  </script>
+</body>
+</html>
