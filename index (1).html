@@ -1,125 +1,198 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>IRF QI Tracker</title>
   <style>
-    body { font-family: Arial, sans-serif; padding: 20px; }
-    h2, h3 { margin-top: 20px; }
-    label { display: inline-block; width: 100px; }
-    select, textarea { margin-bottom: 10px; }
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 700px; margin: auto; }
+    h1 { font-size: 1.5em; }
+    .task { margin-bottom: 15px; }
+    .scores { display: flex; gap: 10px; margin-top: 5px; }
+    select, input[type="text"], textarea { padding: 5px; font-size: 1em; }
+    label { margin-right: 10px; }
+    textarea { width: 100%; height: 120px; margin-top: 10px; font-family: monospace; white-space: pre-wrap; }
+    button { margin-top: 10px; padding: 8px 15px; font-size: 1em; cursor: pointer; }
+    .section { border: 1px solid #ccc; padding: 10px; margin-top: 20px; border-radius: 5px; }
+    .checkbox-group label { display: inline-block; margin-right: 15px; }
   </style>
 </head>
 <body>
+  <h1>IRF QI Tracker</h1>
+  <label>Enter PIN: <input type="password" id="pinInput" /></label>
+  <button onclick="login()">Login</button>
+
+  <div id="app" style="display:none;">
+    <label>Patient:
+      <select id="patientSelector"></select>
+    </label>
+
+    <div id="tasks"></div>
+
+    <div class="section">
+      <label for="patientGoal"><strong>Patient Goal (free text):</strong></label><br/>
+      <textarea id="patientGoal" placeholder="Enter patient goal here..."></textarea>
+    </div>
+
+    <div class="section checkbox-group">
+      <strong>Progress Status:</strong><br/>
+      <label><input type="radio" name="progressStatus" value="Progressing" checked /> Progressing</label>
+      <label><input type="radio" name="progressStatus" value="Not Progressing" /> Not Progressing</label>
+    </div>
+
+    <div class="section checkbox-group">
+      <strong>Barriers to Goals:</strong><br/>
+      <label><input type="checkbox" class="barrier" value="Weakness" checked /> Weakness</label>
+      <label><input type="checkbox" class="barrier" value="Deconditioning" checked /> Deconditioning</label>
+      <label><input type="checkbox" class="barrier" value="Balance Impairment" checked /> Balance Impairment</label>
+      <label><input type="checkbox" class="barrier" value="Limited ROM" checked /> Limited ROM</label>
+      <label><input type="checkbox" class="barrier" value="Pain" checked /> Pain</label>
+    </div>
+
+    <div class="section checkbox-group">
+      <strong>Interventions:</strong><br/>
+      <label><input type="checkbox" class="intervention" value="Therapeutic Exercise" checked /> Therapeutic Exercise</label>
+      <label><input type="checkbox" class="intervention" value="Therapeutic Activity" checked /> Therapeutic Activity</label>
+      <label><input type="checkbox" class="intervention" value="ADL Training" checked /> ADL Training</label>
+    </div>
+
+    <button onclick="generateSummary()">Generate Summary</button>
+
+    <textarea id="summaryOutput" readonly placeholder="Generated summary will appear here..."></textarea>
+    <button onclick="copySummary()">Copy Summary</button>
+  </div>
+
   <script>
-    
-const patients = [
-  { id: '101', name: 'Room 101' },
-  { id: '102', name: 'Room 102' },
-  { id: '103', name: 'Room 103' },
-];
+    const correctPin = '1234';
+    const patients = ['Room 101', 'Room 102', 'Room 103'];
+    const tasks = [
+      'Eating',
+      'Oral Hygiene',
+      'Upper Body Dressing',
+      'Lower Body Dressing',
+      'Footwear',
+      'Shower',
+      'Toilet Hygiene',
+      'Toilet Transfers'
+    ];
+    const scores = {
+      1: 'Dependent',
+      2: 'Substantial A',
+      3: 'Partial A',
+      4: 'Supervision/Touch A',
+      5: 'Setup A',
+      6: 'Independent',
+      88: 'Not Attempted',
+      09: 'Not Applicable',
+      07: 'Refused'
+    };
 
-const qiTasks = [
-  'Eating',
-  'Oral Hygiene',
-  'UB Dressing',
-  'LB Dressing',
-  'Footwear',
-  'Shower',
-  'Toilet Hygiene',
-  'Toilet Transfers'
-];
+    function login() {
+      const pin = document.getElementById('pinInput').value;
+      if (pin === correctPin) {
+        document.getElementById('app').style.display = 'block';
+      } else {
+        alert('Incorrect PIN');
+      }
+    }
 
-const qiScores = [
-  { value: 1, label: 'Dependent' },
-  { value: 2, label: 'Substantial A' },
-  { value: 3, label: 'Partial A' },
-  { value: 4, label: 'Supervision/Touch A' },
-  { value: 5, label: 'Setup A' },
-  { value: 6, label: 'Independent' },
-  { value: 88, label: 'Not Attempted' },
-  { value: 9, label: 'Not Applicable' },
-  { value: 7, label: 'Refused' },
-];
+    function scoreOptions() {
+      return Object.entries(scores)
+        .map(([val, label]) => `<option value="${val}">${val} - ${label}</option>`)
+        .join('');
+    }
 
-let enteredPin = '';
-const correctPin = '1234'; // Change as needed
+    function render() {
+      const selector = document.getElementById('patientSelector');
+      patients.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.textContent = p;
+        selector.appendChild(opt);
+      });
 
-function showLogin() {
-  document.body.innerHTML = `
-    <div>
-      <h2>Enter PIN to Access</h2>
-      <input type="password" id="pinInput" />
-      <button onclick="validatePin()">Login</button>
-      <div id="pinError" style="color:red"></div>
-    </div>
-  `;
-}
+      const tasksDiv = document.getElementById('tasks');
+      tasks.forEach(task => {
+        const div = document.createElement('div');
+        div.className = 'task';
+        div.innerHTML = `<strong>${task}</strong>
+          <div class="scores">
+            <label>Current: <select class="currentScore">${scoreOptions()}</select></label>
+            <label>Previous: <select class="previousScore">${scoreOptions()}</select></label>
+          </div>`;
+        tasksDiv.appendChild(div);
+      });
+    }
 
-function validatePin() {
-  const pin = document.getElementById('pinInput').value;
-  if (pin === correctPin) {
-    loadApp();
-  } else {
-    document.getElementById('pinError').innerText = 'Invalid PIN';
-  }
-}
+    function generateSummary() {
+      const tasksDiv = document.getElementById('tasks');
+      const taskDivs = tasksDiv.getElementsByClassName('task');
 
-function loadApp() {
-  let appHtml = `
-    <h2>IRF QI Tracker</h2>
-    <label for="patientSelect">Select Patient:</label>
-    <select id="patientSelect">
-      ${patients.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
-    </select>
+      let summary = '';
 
-    <div id="taskScores">
-      ${qiTasks.map(task => `
-        <div>
-          <h3>${task}</h3>
-          <label>Current:</label>
-          <select id="current-${task}">
-            ${qiScores.map(s => `<option value="${s.value}">${s.label}</option>`).join('')}
-          </select>
-          <label>Previous:</label>
-          <select id="previous-${task}">
-            ${qiScores.map(s => `<option value="${s.value}">${s.label}</option>`).join('')}
-          </select>
-        </div>
-      `).join('')}
-    </div>
+      for (const div of taskDivs) {
+        const taskName = div.querySelector('strong').textContent;
+        const currentVal = div.querySelector('.currentScore').value;
+        const previousVal = div.querySelector('.previousScore').value;
 
-    <div>
-      <h3>Summary</h3>
-      <textarea id="summaryText" rows="10" cols="80"></textarea><br>
-      <button onclick="generateSummary()">Generate Summary</button>
-      <button onclick="copySummary()">Copy to Clipboard</button>
-    </div>
-  `;
+        // Only include tasks with a selected score
+        if (currentVal && previousVal) {
+          const currentLabel = scores[currentVal] || currentVal;
+          const previousLabel = scores[previousVal] || previousVal;
 
-  document.body.innerHTML = appHtml;
-}
+          summary += `${taskName}:\n  Previous Score: ${previousVal} (${previousLabel})\n  Current Score: ${currentVal} (${currentLabel})\n\n`;
+        }
+      }
 
-function generateSummary() {
-  let summary = `QI Summary for ${document.getElementById('patientSelect').value} \n\n`;
-  qiTasks.forEach(task => {
-    const current = document.getElementById(`current-${task}`).value;
-    const previous = document.getElementById(`previous-${task}`).value;
-    summary += `${task}: Current = ${current}, Previous = ${previous} \n`;
-  });
-  document.getElementById('summaryText').value = summary;
-}
+      // Patient Goal
+      const patientGoal = document.getElementById('patientGoal').value.trim();
+      if (patientGoal) {
+        summary += `Patient Goal:\n  ${patientGoal}\n\n`;
+      }
 
-function copySummary() {
-  const summary = document.getElementById('summaryText').value;
-  navigator.clipboard.writeText(summary);
-  alert('Summary copied to clipboard!');
-}
+      // Progress Status
+      const progressElems = document.getElementsByName('progressStatus');
+      let progressStatus = 'Progressing';
+      for (const el of progressElems) {
+        if (el.checked) {
+          progressStatus = el.value;
+          break;
+        }
+      }
+      summary += `Progress Status: ${progressStatus}\n\n`;
 
-showLogin();
+      // Barriers
+      const barrierElems = document.querySelectorAll('.barrier');
+      const selectedBarriers = [];
+      barrierElems.forEach(el => {
+        if (el.checked) selectedBarriers.push(el.value);
+      });
+      summary += `Barriers to Goals: ${selectedBarriers.join(', ') || 'None'}\n\n`;
 
+      // Interventions
+      const interventionElems = document.querySelectorAll('.intervention');
+      const selectedInterventions = [];
+      interventionElems.forEach(el => {
+        if (el.checked) selectedInterventions.push(el.value);
+      });
+      summary += `Interventions: ${selectedInterventions.join(', ') || 'None'}\n`;
+
+      document.getElementById('summaryOutput').value = summary;
+    }
+
+    function copySummary() {
+      const summaryText = document.getElementById('summaryOutput').value;
+      if (!summaryText) {
+        alert('Please generate the summary first.');
+        return;
+      }
+      navigator.clipboard.writeText(summaryText)
+        .then(() => alert('Summary copied to clipboard!'))
+        .catch(() => alert('Failed to copy summary.'));
+    }
+
+    render();
   </script>
 </body>
 </html>
+
